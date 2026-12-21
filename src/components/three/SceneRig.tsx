@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
+import { Environment, Lightformer } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
-import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { HERO_SHADES, RangoliShade } from '../../data/shades';
 import { ActiveSection, SceneScrollState } from '../../types/scene';
 import { getPouchAnchorPoints } from '../../three/pouchGeometry';
@@ -69,7 +68,18 @@ export const SceneRig: React.FC<SceneRigProps> = ({
   const heroGroupRef = useRef<THREE.Group>(null);
   const siblingsGroupRef = useRef<THREE.Group>(null);
   const fillLightRef = useRef<THREE.PointLight>(null);
-  const controlsRef = useRef<OrbitControlsImpl>(null);
+
+  // Direct pointer-drag 360° pouch rotation state for Interactive Studio
+  const studioDragRef = useRef({
+    active: false,
+    pointerId: -1,
+    lastX: 0,
+    lastY: 0,
+    targetRotX: 0,
+    targetRotY: -0.18,
+    velX: 0,
+    velY: 0,
+  });
 
   const anchors = useMemo(() => getPouchAnchorPoints(), []);
   const spoutPosRef = useRef(new THREE.Vector3(-0.72, 0.35, 0.15));
@@ -81,7 +91,6 @@ export const SceneRig: React.FC<SceneRigProps> = ({
   const tmpCamPos = useRef(new THREE.Vector3(0, 0.1, 6.0));
   const tmpLookAt = useRef(new THREE.Vector3(0, 0.05, 0));
   const currentLookAt = useRef(new THREE.Vector3(0, 0.05, 0));
-  const tmpHeroPos = useRef(new THREE.Vector3(0, 0, 0));
   const tmpProj = useRef(new THREE.Vector3());
   const targetRimColor = useMemo(() => new THREE.Color(activeShade.rimHex), [activeShade.rimHex]);
   const targetGlowColor = useMemo(() => new THREE.Color(activeShade.glowHex), [activeShade.glowHex]);
@@ -114,13 +123,13 @@ export const SceneRig: React.FC<SceneRigProps> = ({
       scale: number;
       fade: number;
     }> = [
-      // Balanced further back & outward to cleanly frame the closer bold hero pouch
-      { pos: [-3.25, 0.05, -4.15], rot: [0.05, 0.42, 0.1], scale: 0.58, fade: 0.62 },
-      { pos: [-1.96, 0.72, -5.05], rot: [-0.04, 0.26, -0.07], scale: 0.50, fade: 0.48 },
-      { pos: [0.0, 1.04, -5.65], rot: [0.04, 0.0, 0.03], scale: 0.45, fade: 0.38 },
-      { pos: [1.98, 0.68, -4.95], rot: [-0.04, -0.28, 0.08], scale: 0.50, fade: 0.48 },
-      { pos: [3.28, 0.02, -4.05], rot: [0.06, -0.44, -0.1], scale: 0.58, fade: 0.62 },
-    ];
+        // Balanced further back & outward to cleanly frame the closer bold hero pouch
+        { pos: [-3.25, 0.05, -4.15], rot: [0.05, 0.42, 0.1], scale: 0.58, fade: 0.62 },
+        { pos: [-1.96, 0.72, -5.05], rot: [-0.04, 0.26, -0.07], scale: 0.50, fade: 0.48 },
+        { pos: [0.0, 1.04, -5.65], rot: [0.04, 0.0, 0.03], scale: 0.45, fade: 0.38 },
+        { pos: [1.98, 0.68, -4.95], rot: [-0.04, -0.28, 0.08], scale: 0.50, fade: 0.48 },
+        { pos: [3.28, 0.02, -4.05], rot: [0.06, -0.44, -0.1], scale: 0.58, fade: 0.62 },
+      ];
     return chosen.map((shade, idx) => ({
       shade,
       basePos: arc[idx].pos,
@@ -147,15 +156,82 @@ export const SceneRig: React.FC<SceneRigProps> = ({
     };
   }, [gl, scene, camera, onSceneReady, auraMat]);
 
-  // Reset OrbitControls view cleanly when requested in 360° Studio
+  // Reset pouch drag rotation cleanly when requested in 360° Studio
   useEffect(() => {
-    if (controlsRef.current && activeSection === 'studio') {
-      const studioCamX = isMobile ? 0 : 1.05;
-      camera.position.set(studioCamX, 0.2, isMobile ? 5.6 : 4.8);
-      controlsRef.current.target.set(studioCamX, -0.05, 0);
-      controlsRef.current.update();
-    }
-  }, [studioResetNonce, activeSection, camera, isMobile]);
+    const d = studioDragRef.current;
+    d.targetRotX = 0;
+    d.targetRotY = -0.18;
+    d.velX = 0;
+    d.velY = 0;
+  }, [studioResetNonce]);
+
+  // Bulletproof window-level pointer-drag 360° rotation while Studio is active
+  // (ignores Shade Atelier card, header, buttons, gallery, and footer so clicks & scroll stay crisp)
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const inStudio =
+        scrollRef.current.studioActive > 0.25 &&
+        scrollRef.current.galleryActive < 0.2;
+      if (!inStudio) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(
+          '[data-studio-card], header, button, a, input, select, textarea, #gallery, #story'
+        )
+      ) {
+        return;
+      }
+
+      const d = studioDragRef.current;
+      d.active = true;
+      d.pointerId = e.pointerId;
+      d.lastX = e.clientX;
+      d.lastY = e.clientY;
+      d.velX = 0;
+      d.velY = 0;
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'grabbing';
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const d = studioDragRef.current;
+      if (!d.active || e.pointerId !== d.pointerId) return;
+      const dx = e.clientX - d.lastX;
+      const dy = e.clientY - d.lastY;
+      d.lastX = e.clientX;
+      d.lastY = e.clientY;
+      const ry = dx * 0.011;
+      const rx = dy * 0.0075;
+      d.targetRotY += ry;
+      d.targetRotX = THREE.MathUtils.clamp(d.targetRotX + rx, -Math.PI * 0.44, Math.PI * 0.44);
+      d.velY = ry;
+      d.velX = rx;
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const d = studioDragRef.current;
+      if (!d.active || e.pointerId !== d.pointerId) return;
+      d.active = false;
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    };
+
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    };
+  }, [scrollRef]);
 
   // Project a pouch-local anchor point into 2D screen pixels for glassmorphic macro callout pins
   const projectAnchor = (
@@ -208,22 +284,22 @@ export const SceneRig: React.FC<SceneRigProps> = ({
     const hero = heroGroupRef.current;
     if (!hero) return;
 
-    const isStudioControlActive = activeSection === 'studio';
+    const isStudioControlActive =
+      (activeSection === 'studio' || st.studioActive > 0.25) && st.galleryActive < 0.2;
     // Framed boldly (~55% viewport height) with generous breathing room below hero subtitle
     const baseHeroScale = isMobile ? 0.62 : 0.66;
 
-    // Smooth entry/exit of interactive OrbitControls when entering/leaving Section 4
+    // Sync drag starting orientation smoothly on Studio entry
     if (isStudioControlActive && !prevStudioActive.current) {
       prevStudioActive.current = true;
-      const sx = isMobile ? 0 : 1.05;
-      tmpHeroPos.current.set(sx, isMobile ? 0.55 : 0.0, 0);
-      hero.position.lerp(tmpHeroPos.current, 0.45);
-      if (controlsRef.current) {
-        controlsRef.current.target.set(sx, isMobile ? 0.45 : -0.04, 0);
-        controlsRef.current.update();
-      }
+      const d = studioDragRef.current;
+      d.targetRotX = hero.rotation.x;
+      d.targetRotY = hero.rotation.y;
+      d.velX = 0;
+      d.velY = 0;
     } else if (!isStudioControlActive && prevStudioActive.current) {
       prevStudioActive.current = false;
+      studioDragRef.current.active = false;
     }
 
     // --------------------------------------------------------------
@@ -329,26 +405,28 @@ export const SceneRig: React.FC<SceneRigProps> = ({
 
     // --------------------------------------------------------------
     // 4. INTERACTIVE 360° SHADE STUDIO (Section 4)
+    //    Camera stays centered (camX = 0) while pouch shifts right to clear Shade Atelier card.
     // --------------------------------------------------------------
     if (st.studioActive > 0.001) {
       const e = st.studioActive;
-      const sx = isMobile ? 0 : 1.05;
+      const sx = isMobile ? 0 : 0.98;
       const sy = isMobile ? 0.55 : -0.02;
       hx = THREE.MathUtils.lerp(hx, sx, e);
       hy = THREE.MathUtils.lerp(hy, sy + Math.sin(t * 1.0) * 0.04, e);
       hz = THREE.MathUtils.lerp(hz, 0.0, e);
-      hrx = THREE.MathUtils.lerp(hrx, 0.0, e);
-      hry = THREE.MathUtils.lerp(hry, -0.18 + spinVelocityRef.current * 0.18, e);
-      hrz = THREE.MathUtils.lerp(hrz, 0.0, e);
       hScale = THREE.MathUtils.lerp(hScale, isMobile ? 0.72 : 0.94, e);
 
       if (!isStudioControlActive) {
-        camX = THREE.MathUtils.lerp(camX, sx, e);
-        camY = THREE.MathUtils.lerp(camY, 0.16, e);
-        camZ = THREE.MathUtils.lerp(camZ, isMobile ? 5.6 : 4.75, e);
-        lookX = THREE.MathUtils.lerp(lookX, sx, e);
-        lookY = THREE.MathUtils.lerp(lookY, sy, e);
+        hrx = THREE.MathUtils.lerp(hrx, 0.0, e);
+        hry = THREE.MathUtils.lerp(hry, -0.18 + spinVelocityRef.current * 0.18, e);
+        hrz = THREE.MathUtils.lerp(hrz, 0.0, e);
       }
+
+      camX = THREE.MathUtils.lerp(camX, 0.0, e);
+      camY = THREE.MathUtils.lerp(camY, 0.16, e);
+      camZ = THREE.MathUtils.lerp(camZ, isMobile ? 5.6 : 4.75, e);
+      lookX = THREE.MathUtils.lerp(lookX, 0.0, e);
+      lookY = THREE.MathUtils.lerp(lookY, sy, e);
     }
 
     // --------------------------------------------------------------
@@ -374,25 +452,40 @@ export const SceneRig: React.FC<SceneRigProps> = ({
     hero.position.x += (hx - hero.position.x) * pLerp;
     hero.position.y += (hy - hero.position.y) * pLerp;
     hero.position.z += (hz - hero.position.z) * pLerp;
-    hero.rotation.x += (hrx - hero.rotation.x) * pLerp;
-    hero.rotation.y += (hry + spinVelocityRef.current * 0.14 - hero.rotation.y) * pLerp;
-    hero.rotation.z += (hrz - hero.rotation.z) * pLerp;
     hero.scale.setScalar(hero.scale.x + (hScale - hero.scale.x) * pLerp);
+
+    if (isStudioControlActive) {
+      // Stop scroll/ambient logic from overwriting pouch rotation while in Studio
+      const d = studioDragRef.current;
+      if (!d.active) {
+        d.targetRotY += d.velY;
+        d.targetRotX = THREE.MathUtils.clamp(d.targetRotX + d.velX, -Math.PI * 0.42, Math.PI * 0.42);
+        const dragDamp = Math.exp(-dt * 5.5);
+        d.velX *= dragDamp;
+        d.velY *= dragDamp;
+      }
+      const rotLerp = Math.min(1, dt * 14.0);
+      hero.rotation.x += (d.targetRotX - hero.rotation.x) * rotLerp;
+      hero.rotation.y += (d.targetRotY - hero.rotation.y) * rotLerp;
+      hero.rotation.z += (0 - hero.rotation.z) * rotLerp;
+    } else {
+      hero.rotation.x += (hrx - hero.rotation.x) * pLerp;
+      hero.rotation.y += (hry + spinVelocityRef.current * 0.14 - hero.rotation.y) * pLerp;
+      hero.rotation.z += (hrz - hero.rotation.z) * pLerp;
+    }
     hero.updateMatrixWorld();
 
     // Update exact world-space pour spout corner so particle stream connects seamlessly
     spoutPosRef.current.copy(anchors.pourSpout);
     hero.localToWorld(spoutPosRef.current);
 
-    // Move camera smoothly unless user is actively orbiting in Section 4 Studio
-    if (!isStudioControlActive) {
-      const camLerp = Math.min(1, dt * 4.5);
-      tmpCamPos.current.set(camX, camY, camZ);
-      tmpLookAt.current.set(lookX, lookY, lookZ);
-      camera.position.lerp(tmpCamPos.current, camLerp);
-      currentLookAt.current.lerp(tmpLookAt.current, camLerp);
-      camera.lookAt(currentLookAt.current);
-    }
+    // Move camera smoothly (never hijacked by OrbitControls)
+    const camLerp = Math.min(1, dt * 4.5);
+    tmpCamPos.current.set(camX, camY, camZ);
+    tmpLookAt.current.set(lookX, lookY, lookZ);
+    camera.position.lerp(tmpCamPos.current, camLerp);
+    currentLookAt.current.lerp(tmpLookAt.current, camLerp);
+    camera.lookAt(currentLookAt.current);
 
     // Orbiting sibling pouches cinematic arc (visible primarily in Hero)
     if (siblingsGroupRef.current) {
@@ -518,19 +611,6 @@ export const SceneRig: React.FC<SceneRigProps> = ({
         <planeGeometry args={[20, 16]} />
         <primitive object={auraMat} attach="material" />
       </mesh>
-
-      {/* Interactive 360° OrbitControls enabled cleanly inside Section 4 Studio */}
-      <OrbitControls
-        ref={controlsRef}
-        enabled={activeSection === 'studio'}
-        enableZoom={false}
-        enablePan={false}
-        enableDamping
-        dampingFactor={0.07}
-        rotateSpeed={0.85}
-        minPolarAngle={Math.PI * 0.18}
-        maxPolarAngle={Math.PI * 0.82}
-      />
 
       {/* Orbiting Background Sibling Pouches (distance-faded cinematic arc, zero heavy DOF) */}
       <group ref={siblingsGroupRef}>

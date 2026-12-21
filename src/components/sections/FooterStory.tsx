@@ -54,7 +54,7 @@ export const FooterStory: React.FC<FooterStoryProps> = ({
         {/* Simplified hairline CTA buttons */}
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <a
-            href={`https://wa.me/?text=${waText}`}
+            href={`https://wa.me/918080742887?text=${waText}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 rounded-full border border-[#F5F1EA]/25 bg-[#F5F1EA]/[0.07] px-6 py-3 text-[13px] font-medium text-[#F5F1EA] transition-colors duration-200 hover:border-[#F5F1EA]/45 hover:bg-[#F5F1EA]/[0.12]"
@@ -107,7 +107,7 @@ export const FooterStory: React.FC<FooterStoryProps> = ({
             className="h-9 w-auto object-contain opacity-90"
           />
           <p className="text-[12px] text-[#B8AFA3]">
-            © {new Date().getFullYear()} Artistic Aangan · 250g Crystalline Rangoli Collection
+            © {new Date().getFullYear()} Artistic Aangan
           </p>
         </div>
       </div>

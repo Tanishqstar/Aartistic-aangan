@@ -247,17 +247,17 @@ function useClearPouchMaterial(
     const mat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#fffbf6'),
       transparent: true,
-      opacity: (isHero ? 0.22 : 0.19) * distanceFade,
+      opacity: (isHero ? 0.085 : 0.075) * distanceFade,
       roughness: 1.0, // roughnessMap drives glossy belly (~0.05) vs frosted seal (~0.40..0.58)
       roughnessMap: sealRoughness,
-      metalness: 0.04,
+      metalness: 0.03,
       ior: 1.48,
       reflectivity: 0.96,
       clearcoat: 1.0,
-      clearcoatRoughness: isHero ? 0.07 : 0.11,
+      clearcoatRoughness: isHero ? 0.06 : 0.1,
       normalMap: isHero ? crinkleNormal : null,
-      normalScale: new THREE.Vector2(0.18, 0.18),
-      envMapIntensity: isHero ? 1.85 : 1.45,
+      normalScale: new THREE.Vector2(0.14, 0.14),
+      envMapIntensity: isHero ? 1.65 : 1.3,
       specularIntensity: 1.0,
       depthWrite: false,
       polygonOffset: true,
@@ -270,16 +270,16 @@ function useClearPouchMaterial(
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <dithering_fragment>',
         /* glsl */ `
-        // Crisp Fresnel rim sheen — guarded pow() base >= 0.0001 + finite clamp
+        // Ultra-clear single-pass Fresnel rim sheen — crisp edge glints, zero milky veil over powder
         vec3 _fN = normalize(normal + vec3(1e-5));
         vec3 _fV = normalize(vViewPosition + vec3(1e-5));
         float _fresBase = max(1.0 - clamp(abs(dot(_fN, _fV)), 0.0, 1.0), 0.0001);
-        float _fres = pow(_fresBase, 2.8);
+        float _fres = pow(_fresBase, 3.8);
         float _frosted = smoothstep(0.20, 0.44, roughnessFactor);
         vec3 _rimTint = mix(vec3(1.0, 0.98, 0.95), vec3(0.95, 0.91, 0.87), _frosted);
-        gl_FragColor.rgb += _rimTint * (_fres * ${isHero ? '0.52' : '0.38'} + _frosted * 0.12);
+        gl_FragColor.rgb += _rimTint * (_fres * ${isHero ? '0.48' : '0.34'} + _frosted * 0.07);
         gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 3.0);
-        gl_FragColor.a = clamp(gl_FragColor.a + _fres * ${isHero ? '0.52' : '0.36'} + _frosted * 0.22, 0.0, 0.86);
+        gl_FragColor.a = clamp(gl_FragColor.a + _fres * ${isHero ? '0.34' : '0.24'} + _frosted * 0.13, 0.0, 0.62);
         #include <dithering_fragment>
         `
       );
@@ -330,9 +330,9 @@ export const RangoliPouch: React.FC<RangoliPouchProps> = ({
         depthWrite: false,
       });
     return {
-      frontTop: mk(0.48, 0.14, 2.0),
-      frontBot: mk(0.38, 0.18, 1.8),
-      backTop: mk(0.3, 0.16, 1.6),
+      frontTop: mk(0.34, 0.14, 1.85),
+      frontBot: mk(0.26, 0.18, 1.65),
+      backTop: mk(0.22, 0.16, 1.45),
     };
   }, []);
 

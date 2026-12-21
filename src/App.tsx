@@ -219,8 +219,8 @@ export function App() {
             p < 0.16
               ? gsap.utils.clamp(0, 1, p / 0.16)
               : p > 0.84
-              ? gsap.utils.clamp(0, 1, (1 - p) / 0.16)
-              : 1;
+                ? gsap.utils.clamp(0, 1, (1 - p) / 0.16)
+                : 1;
           scrollRef.current.craftActive = env;
           if (env > 0.55) setSectionSafe('craft');
         },
@@ -238,10 +238,13 @@ export function App() {
             p < 0.2
               ? gsap.utils.clamp(0, 1, p / 0.2)
               : p > 0.84
-              ? gsap.utils.clamp(0, 1, (1 - p) / 0.16)
-              : 1;
+                ? gsap.utils.clamp(0, 1, (1 - p) / 0.16)
+                : 1;
           scrollRef.current.pourActive = env;
-          if (env > 0.55) setSectionSafe('pour');
+          // Do not steal activeSection once Studio has entered the viewport
+          if (env > 0.55 && scrollRef.current.studioActive < 0.2) {
+            setSectionSafe('pour');
+          }
         },
       });
 
@@ -252,12 +255,16 @@ export function App() {
         scrub: true,
         onUpdate: (self) => {
           const p = self.progress;
-          scrollRef.current.studioActive =
+          const env =
             p < 0.18
               ? gsap.utils.clamp(0, 1, p / 0.18)
               : p > 0.82
-              ? gsap.utils.clamp(0, 1, (1 - p) / 0.18)
-              : 1;
+                ? gsap.utils.clamp(0, 1, (1 - p) / 0.18)
+                : 1;
+          scrollRef.current.studioActive = env;
+          if (env > 0.25 && self.isActive) {
+            setSectionSafe('studio');
+          }
         },
         onEnter: () => setSectionSafe('studio'),
         onEnterBack: () => setSectionSafe('studio'),
@@ -265,7 +272,7 @@ export function App() {
 
       ScrollTrigger.create({
         trigger: '#gallery',
-        start: 'top 75%',
+        start: 'top 45%',
         end: 'bottom 25%',
         scrub: true,
         onUpdate: (self) => {
@@ -409,9 +416,8 @@ export function App() {
                     onClick={() => selectShade(shade.id)}
                     aria-label={`Select ${shade.name} shade`}
                     title={shade.name}
-                    className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-200 ${
-                      isActive ? 'scale-105' : 'opacity-80 hover:scale-105 hover:opacity-100'
-                    }`}
+                    className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-200 ${isActive ? 'scale-105' : 'opacity-80 hover:scale-105 hover:opacity-100'
+                      }`}
                   >
                     {isActive && (
                       <motion.span

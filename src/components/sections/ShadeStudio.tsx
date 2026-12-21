@@ -112,7 +112,10 @@ export const ShadeStudio: React.FC<ShadeStudioProps> = ({
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
         {/* Decluttered single-surface left panel with hairline dividers (zero nested dark boxes) */}
-        <div className="pointer-events-auto flex w-full max-w-[520px] flex-col gap-5 rounded-2xl border border-[#F5F1EA]/[0.14] bg-[#120F0D]/80 p-6 backdrop-blur-xl sm:p-7">
+        <div
+          data-studio-card="true"
+          className="pointer-events-auto flex w-full max-w-[520px] flex-col gap-5 rounded-2xl border border-[#F5F1EA]/[0.14] bg-[#120F0D]/80 p-6 backdrop-blur-xl sm:p-7"
+        >
           {/* Header */}
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -170,9 +173,8 @@ export const ShadeStudio: React.FC<ShadeStudioProps> = ({
                   <button
                     key={shade.id}
                     onClick={() => onSelectShade(shade.id)}
-                    className={`group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors duration-200 ${
-                      isActive ? 'bg-[#F5F1EA]/[0.09]' : 'hover:bg-[#F5F1EA]/[0.04]'
-                    }`}
+                    className={`group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors duration-200 ${isActive ? 'bg-[#F5F1EA]/[0.09]' : 'hover:bg-[#F5F1EA]/[0.04]'
+                      }`}
                     title={`${shade.name} (${shade.packWeight})`}
                   >
                     <span
@@ -190,9 +192,8 @@ export const ShadeStudio: React.FC<ShadeStudioProps> = ({
                     </span>
                     <span className="min-w-0">
                       <span
-                        className={`block truncate text-[12px] font-medium leading-tight ${
-                          isActive ? 'text-[#F5F1EA]' : 'text-[#DDD6CC]'
-                        }`}
+                        className={`block truncate text-[12px] font-medium leading-tight ${isActive ? 'text-[#F5F1EA]' : 'text-[#DDD6CC]'
+                          }`}
                       >
                         {shade.labelText}
                       </span>
@@ -247,9 +248,8 @@ export const ShadeStudio: React.FC<ShadeStudioProps> = ({
               <p className="type-eyebrow">Festive Palette Preview</p>
               <p className="mt-1.5 text-[14px] leading-[1.6] text-[#DDD6CC]">
                 {paletteIds.length < 3
-                  ? `Choose ${3 - paletteIds.length} more shade${
-                      3 - paletteIds.length === 1 ? '' : 's'
-                    } to preview your 3–6 color harmony mandala.`
+                  ? `Choose ${3 - paletteIds.length} more shade${3 - paletteIds.length === 1 ? '' : 's'
+                  } to preview your 3–6 color harmony mandala.`
                   : `${paletteIds.length} shades paired for custom festive boxes and gift hampers.`}
               </p>
 
