@@ -77,11 +77,10 @@ export const StudioCanvas: React.FC<StudioCanvasProps> = ({
   return (
     <CanvasErrorBoundary fallbackShade={activeShade}>
       <div
-        className={`fixed inset-0 z-0 bg-[#0D0908] transition-opacity duration-500 ${
-          interactiveStudio
-            ? 'pointer-events-auto cursor-grab active:cursor-grabbing touch-pan-y'
-            : 'pointer-events-none'
-        }`}
+        className={`fixed inset-0 z-0 bg-[#0D0908] transition-opacity duration-500 ${interactiveStudio
+          ? 'pointer-events-auto cursor-grab active:cursor-grabbing touch-pan-y'
+          : 'pointer-events-none'
+          }`}
         aria-label="Interactive 3D Artistic Aangan Rangoli Pouch"
       >
         {contextLost ? (
